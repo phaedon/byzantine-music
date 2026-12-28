@@ -34,6 +34,9 @@ jobs:
           Xvfb :99 -screen 0 1024x768x24 > /dev/null 2>&1 &
           timeout 10 sh -c 'until [ -S /tmp/.X11-unix/X99 ]; do sleep 0.1; done'
 
+      # Stops here if nothing can be rendered at all.
+      - run: bazel build --config=ci //:sample
+
       - run: bazel build --config=ci --keep_going //:pdfs
 
       # Without the BUILD files' other outputs, and with the folders as they are here.
