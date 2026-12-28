@@ -1,0 +1,15 @@
+load("//bazel:neanes.bzl", "score_pdfs")
+
+score_pdfs(
+    name = "pdfs",
+    srcs = glob(["**/*.byzx"]),
+)
+
+# A few scores, to try things out quickly.
+score_pdfs(
+    name = "sample",
+    srcs = glob([
+        "Divine Liturgy/Alleluiarion/*.byzx",
+        "Matins/Katavas*/*Entry*.byzx",
+    ]),
+)

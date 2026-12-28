@@ -1,0 +1,47 @@
+---
+name: Scores
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      DISPLAY: ':99'
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          # Only renders the scores that changed.
+          disk-cache: scores
+
+      - name: Start Xvfb
+        run: |
+          Xvfb :99 -screen 0 1024x768x24 > /dev/null 2>&1 &
+          timeout 10 sh -c 'until [ -S /tmp/.X11-unix/X99 ]; do sleep 0.1; done'
+
+      - run: bazel build --config=ci --keep_going //:pdfs
+
+      # Without the BUILD files' other outputs, and with the folders as they are here.
+      - name: Collect the PDFs
+        run: rsync -rLm --include='*/' --include='*.pdf' --exclude='*' bazel-bin/ pdfs/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scores
+          path: pdfs/
+          if-no-files-found: error

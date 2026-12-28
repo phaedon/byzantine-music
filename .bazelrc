@@ -1,0 +1,2 @@
+# GitHub's runners: lets the sandbox reach the virtual screen, which the workflow starts.
+build:ci --sandbox_add_mount_pair=/tmp/.X11-unix
