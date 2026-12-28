@@ -21,12 +21,16 @@ for font in "$@"; do
   cp -L "$font" "$HOME/.local/share/fonts/"
 done
 
+# Without the "occluded" option, it can wait forever while other windows cover its own.
+# https://github.com/neanes/neanes/pull/3067
+: > "$work/log"
 "$neanes" --no-sandbox --no-update --user-data-dir="$work/profile" \
+  --disable-backgrounding-occluded-windows \
   --silent-pdf "$work/score.byzx" > "$work/log" 2>&1 &
 pid=$!
 
-# Up to two minutes.
-for ((i = 0; i < 1200; i++)); do
+# Up to a minute.
+for ((i = 0; i < 600; i++)); do
   if grep -q '^Successfully wrote' "$work/log" || ! kill -0 "$pid" 2>/dev/null; then
     break
   fi
