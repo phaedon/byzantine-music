@@ -46,21 +46,33 @@ def _neanes_impl(rctx):
 neanes = repository_rule(implementation = _neanes_impl)
 
 def _score_pdfs_impl(ctx):
-    pdfs = []
+    # By hash, so that adding a score changes only one batch.
+    batches = {}
     for src in ctx.files.srcs:
-        pdf = ctx.actions.declare_file(src.short_path.removesuffix(".byzx") + ".pdf")
+        batches.setdefault(hash(src.short_path) % ctx.attr.batches, []).append(src)
+
+    pdfs = []
+    for srcs in batches.values():
+        args = ctx.actions.args()
+        args.add(ctx.file._neanes)
+        args.add_all(ctx.files.fonts, before_each = "--font")
+        outputs = []
+        for src in srcs:
+            pdf = ctx.actions.declare_file(src.short_path.removesuffix(".byzx") + ".pdf")
+            args.add_all([src, pdf])
+            outputs.append(pdf)
         ctx.actions.run(
-            outputs = [pdf],
-            inputs = [src] + ctx.files.fonts,
+            outputs = outputs,
+            inputs = srcs + ctx.files.fonts,
             executable = ctx.executable._render,
             tools = [ctx.file._neanes],
-            arguments = [ctx.file._neanes.path, src.path, pdf.path] + [f.path for f in ctx.files.fonts],
+            arguments = [args],
             # DISPLAY, and on Linux the system's fonts.
             use_default_shell_env = True,
             mnemonic = "Neanes",
-            progress_message = "Rendering %{input}",
+            progress_message = "Rendering %d scores, such as %s" % (len(srcs), srcs[0].short_path),
         )
-        pdfs.append(pdf)
+        pdfs.extend(outputs)
     return DefaultInfo(files = depset(pdfs))
 
 score_pdfs = rule(
@@ -68,6 +80,11 @@ score_pdfs = rule(
     implementation = _score_pdfs_impl,
     attrs = {
         "srcs": attr.label_list(allow_files = [".byzx"]),
+        "batches": attr.int(
+            doc = "How many times to start Neanes. Fewer is faster for a full build, but changing " +
+                  "a score renders its whole batch again.",
+            default = 1,
+        ),
         "fonts": attr.label_list(
             doc = "Extra fonts, for Linux. A Mac only finds fonts that are installed.",
             allow_files = [".otf", ".ttf"],
